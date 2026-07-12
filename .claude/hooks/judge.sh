@@ -32,34 +32,56 @@ $REQ
 $DIFF
 EOF
 
-# 読み取り専用サンドボックスで実行（フラグ名はCodex CLIのバージョンで異なる場合あり → 手順書T2/T3で検証）
-RAW=$(codex exec --sandbox read-only "$(cat "$PROMPT_FILE")" 2>&1)
+# 読み取り専用サンドボックスで実行。最終メッセージは --output-last-message で確実に回収する
+LAST_MSG=$(mktemp)
+RAW=$(codex exec --sandbox read-only --output-last-message "$LAST_MSG" "$(cat "$PROMPT_FILE")" 2>&1)
 RC=$?
 rm -f "$PROMPT_FILE"
 echo "$RAW" > "$STATE_DIR/last-judge.log"
 
 # 枠枯渇 → 失敗ではなく中断（Q7）
-if echo "$RAW" | grep -qiE "usage limit|rate limit|quota|429"; then
+# 注意: RAWにはプロンプト（diff含む）のエコーが混ざるため、誤検出防止として
+# codexが非0終了した場合のみ判定し、パターンも文脈付きに限定する（裸の"429"はblobハッシュに誤マッチする）
+if [ $RC -ne 0 ] && echo "$RAW" | grep -qiE "usage limit|rate limit|too many requests|quota exceeded|status 429"; then
   echo "codex usage limit" > "$STATE_DIR/SUSPENDED"
   echo "[judge] Codexの枠枯渇を検出。中断マーカーを設置" >&2
+  rm -f "$LAST_MSG"
   exit 75
 fi
-[ $RC -ne 0 ] && { echo "[judge] codex exec が失敗 (rc=$RC)。ログ: $STATE_DIR/last-judge.log" >&2; exit 70; }
+[ $RC -ne 0 ] && { echo "[judge] codex exec が失敗 (rc=$RC)。ログ: $STATE_DIR/last-judge.log" >&2; rm -f "$LAST_MSG"; exit 70; }
 
-# 出力末尾から判定JSONを抽出
-VERDICT_JSON=$(echo "$RAW" | python3 - <<'PY'
-import sys, json, re
-text = sys.stdin.read()
-for m in reversed(re.findall(r'\{[^{}]*"verdict"[^{}]*\}', text, re.S)):
+# 判定JSONの抽出: 最終メッセージを優先し、だめなら全ログを走査。
+# 文字列値の中に波括弧（例: JSDocの {number}）があっても壊れないよう raw_decode で解析する
+VERDICT_JSON=$(python3 - "$LAST_MSG" "$STATE_DIR/last-judge.log" <<'PY'
+import sys, json
+dec = json.JSONDecoder()
+def scan(text):
+    found, i = None, 0
+    while True:
+        i = text.find('{', i)
+        if i < 0:
+            return found
+        try:
+            obj, end = dec.raw_decode(text[i:])
+        except json.JSONDecodeError:
+            i += 1
+            continue
+        if isinstance(obj, dict) and obj.get("verdict") in ("pass", "fail"):
+            found = obj  # 最後に出現した判定を採用
+        i += max(end, 1)
+for path in sys.argv[1:]:
     try:
-        obj = json.loads(m)
-        if obj.get("verdict") in ("pass", "fail"):
-            print(json.dumps(obj, ensure_ascii=False)); sys.exit(0)
-    except json.JSONDecodeError:
+        text = open(path, encoding="utf-8").read()
+    except OSError:
         continue
+    obj = scan(text)
+    if obj:
+        print(json.dumps(obj, ensure_ascii=False))
+        sys.exit(0)
 sys.exit(1)
 PY
 )
+rm -f "$LAST_MSG"
 [ -z "$VERDICT_JSON" ] && { echo "[judge] 判定JSONを抽出できません。ログ: $STATE_DIR/last-judge.log" >&2; exit 70; }
 
 echo "$VERDICT_JSON"
