@@ -1,0 +1,18 @@
+{
+  "name": "loop-sandbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "自律実装ループの受け入れテスト用サンドボックス",
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^26.1.1",
+    "eslint": "^9.0.0",
+    "typescript": "^5.5.0"
+  }
+}
