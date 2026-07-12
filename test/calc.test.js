@@ -17,5 +17,9 @@ test("multiply", () => {
 
 test("divide", () => {
   assert.equal(divide(10, 2), 5);
-  assert.throws(() => divide(1, 0), /0で割ることはできません/);
+  assert.throws(
+    () => divide(1, 0),
+    (err) =>
+      err instanceof RangeError && err.message === "0で割ることはできません。",
+  );
 });

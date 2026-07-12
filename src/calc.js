@@ -29,14 +29,15 @@ export function multiply(a, b) {
 }
 
 /**
- * 2つの数を除算する。0除算はエラー。
+ * 2つの数を除算する。0除算時は RangeError（メッセージ「0で割ることはできません。」）を投げる。
  * @param {number} a
  * @param {number} b
  * @returns {number}
+ * @throws {RangeError} b が 0 の場合
  */
 export function divide(a, b) {
   if (b === 0) {
-    throw new Error("0で割ることはできません");
+    throw new RangeError("0で割ることはできません。");
   }
   return a / b;
 }
