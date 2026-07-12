@@ -40,3 +40,12 @@ export function divide(a, b) {
   }
   return a / b;
 }
+
+/**
+ * 数値の符号を反転して返す。
+ * @param {number} a
+ * @returns {number}
+ */
+export function negate(a) {
+  return -a;
+}
