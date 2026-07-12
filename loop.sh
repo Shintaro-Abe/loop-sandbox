@@ -91,8 +91,8 @@ while true; do
   RC=$?
   echo "$OUT" > "$STATE_DIR/last-iteration.log"
 
-  # 中断判定: Claude側のサブスク枠枯渇
-  if echo "$OUT" | grep -qiE "usage limit|rate limit|limit reached"; then
+  # 中断判定: Claude側のサブスク枠枯渇（誤検出防止のため非0終了時のみ判定）
+  if [ $RC -ne 0 ] && echo "$OUT" | grep -qiE "usage limit|rate limit|limit reached"; then
     echo "claude usage limit (iter $ITER)" > "$STATE_DIR/SUSPENDED"
   fi
   # 中断判定: 審判(Codex)側の枠枯渇（judge.sh がマーカーを置く）
