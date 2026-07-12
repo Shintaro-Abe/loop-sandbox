@@ -17,5 +17,5 @@ test("multiply", () => {
 
 test("divide", () => {
   assert.equal(divide(10, 2), 5);
-  assert.throws(() => divide(1, 0), /division by zero/);
+  assert.throws(() => divide(1, 0), /0で割ることはできません/);
 });
